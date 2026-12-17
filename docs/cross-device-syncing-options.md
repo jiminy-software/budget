@@ -3,7 +3,7 @@
 Goal: one family's budget on several devices, with each family's data kept
 apart by the server, and no password prompt each time the app opens.
 
-Status: in progress. Steps 1 to 7 are done.
+Status: in progress. Steps 1 to 8 are done.
 
 ## Decisions
 
@@ -103,11 +103,18 @@ hidden until the last step.
 - [x] **7. Sign in with CouchDB's session cookie.** The Settings form posts
   to `/_session`. `configureSync` drops the Basic Auth `fetch` wrapper, since
   PouchDB already sends cookies, and gets the username from `GET /_session`.
-  The cookie settings are in `db-config/couchdb/docker.ini`. Sync stops at a
-  reload until step 8, and there is no sign-out.
-- [ ] **8. Resume sync at launch.** If `GET /_session` says the session is
-  still valid, start sync. If not, keep working offline and show a "Sign in
-  to sync" prompt that doesn't block the app.
+  The cookie settings are in `db-config/couchdb/docker.ini`. There is no
+  sign-out.
+- [x] **8. Resume sync at launch.** `resumeSync` in `src/data/sync.js` runs
+  after start-up without holding it up. If `GET /_session` says the session
+  is still valid, sync starts. If not, a "Sign in to sync" banner links to
+  Settings, but only on a device that has signed in before, so sync stays
+  hidden until step 11. An unreachable server shows nothing and is asked
+  again when the browser comes back online.
+  - After a restart, `couch_peruser` replays every user change, and it stops
+    for good at a deleted user whose database is gone. The UI suite purges
+    its users instead. Step 10 should check this before users are ever
+    deleted in production.
 - [ ] **9. Pull before refilling.** In `startUp` (`src/App.svelte`), pull
   once (`replicate.from`) with a timeout of about 5 s before the refill and
   recurring step, then start live sync. Skip the pull immediately when
