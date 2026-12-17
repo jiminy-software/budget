@@ -103,9 +103,12 @@ const createScenarioUser = async () => {
   return user;
 };
 
+// Purged rather than deleted: after a restart, couch_peruser replays every
+// user change from the start, and it stops for good at a deleted user whose
+// database is gone, so it would make no database for any later user.
 const deleteScenarioUser = async ({ name }) => {
-  const { _rev } = await (await request(userDocPath(name))).json();
-  await request(`${userDocPath(name)}?rev=${_rev}`, 'DELETE');
+  const { _id, _rev } = await (await request(userDocPath(name))).json();
+  await request('/_users/_purge', 'POST', { [_id]: [_rev] });
   await request(userDbPath(name), 'DELETE');
 };
 
