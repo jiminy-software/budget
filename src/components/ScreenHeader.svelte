@@ -1,5 +1,6 @@
 <script>
 import ErrorMessage from './ErrorMessage.svelte'
+import SignInPrompt from './SignInPrompt.svelte'
 import Icon from './Icon.svelte'
 import { faEllipsisH } from '@fortawesome/free-solid-svg-icons'
 
@@ -107,3 +108,4 @@ const onKeydown = ({ key }) => {
 </header>
 
 <ErrorMessage />
+<SignInPrompt />

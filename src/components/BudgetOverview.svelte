@@ -2,6 +2,7 @@
 import { formatMonthAndYear, getMonthProgress } from '../helpers/dates'
 import { formatMoney, formatMoneyAsWholeNumber } from '../helpers/numbers'
 import ErrorMessage from './ErrorMessage.svelte'
+import SignInPrompt from './SignInPrompt.svelte'
 import { getCategoryBalances } from '../data/budget'
 import { listCategories } from '../data/categories'
 import { onMount } from 'svelte'
@@ -212,6 +213,7 @@ $: totalRemaining = categories.reduce((total, { balance }) => total + balance, 0
 </header>
 
 <ErrorMessage />
+<SignInPrompt />
 
 <div class="category-list">
   <div class="pace-line" style="left: { 100 - elapsedPercent }%"></div>

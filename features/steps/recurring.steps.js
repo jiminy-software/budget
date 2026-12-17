@@ -60,7 +60,7 @@ Given('the app stops after its first write while recording it', async function (
 // A fresh load, which is when the app records whatever has fallen due. The
 // heading is the router's, so waiting for it waits out the start-up the
 // router is held behind.
-When('I reopen the app', async function () {
+When(/^I (?:re)?open the app$/, async function () {
   await this.openApp('/');
   await this.page.waitForSelector('h2');
 });
