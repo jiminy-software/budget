@@ -44,6 +44,22 @@ Feature: Syncing
     When I reopen the app
     Then I should see "Sign in to sync"
 
+  Scenario: Asking to sign in again after the password changes
+    Given I have signed in to sync
+      And my sync password is changed on another device
+    When I record a $12.34 "Groceries" expense from "Checking"
+    Then I should see "Sign in to sync"
+      And I should not see an error
+
+  Scenario: Syncing quietly through a dropped connection
+    Given a second device
+      And both devices have signed in to sync
+      And I lose my network connection
+      And I record a $12.34 "Groceries" expense from "Checking"
+    When my network connection comes back
+    Then I should not see an error
+      And the second device should show a $12.34 transaction
+
   Scenario: Not asking a device that has never signed in
     Given I have never signed in to sync
     When I open the app

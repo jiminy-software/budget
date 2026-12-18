@@ -2,8 +2,16 @@
 // a step at a time and the ones that record an expense in a single step drive
 // the app through exactly the same sequence. Each takes the World.
 
+// A device that syncs live goes to the flow in place, as a user would,
+// because reloading would restart its sync and hide what happens mid-use.
 const startExpense = async (world) => {
-  await world.openApp('/expense/new');
+  if (world.pagesSyncingLive.has(world.page)) {
+    await world.page.evaluate(() => {
+      location.hash = '#/expense/new';
+    });
+  } else {
+    await world.openApp('/expense/new');
+  }
   await world.page.waitForSelector('#who');
 };
 

@@ -103,6 +103,23 @@ const createScenarioUser = async () => {
   return user;
 };
 
+// As another device would, so every session signed in with the old password
+// stops working.
+const changeScenarioUserPassword = async (user) => {
+  const doc = await (await request(userDocPath(user.name))).json();
+  const password = randomUUID();
+  const response = await request(userDocPath(user.name), 'PUT', {
+    ...doc,
+    password,
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Could not change ${user.name}'s password: ${await response.text()}`
+    );
+  }
+  return { ...user, password };
+};
+
 // Purged rather than deleted: after a restart, couch_peruser replays every
 // user change from the start, and it stops for good at a deleted user whose
 // database is gone, so it would make no database for any later user.
@@ -116,6 +133,7 @@ module.exports = {
   BROWSER_COUCHDB_URL,
   CHROME_ARGS,
   COUCHDB_AUTH,
+  changeScenarioUserPassword,
   createScenarioDb,
   createScenarioUser,
   deleteScenarioDb,

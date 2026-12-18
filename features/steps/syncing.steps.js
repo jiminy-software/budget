@@ -71,6 +71,10 @@ Given('my sync session has ended', async function () {
   await this.endSyncSession();
 });
 
+Given('my sync password is changed on another device', async function () {
+  await this.changeSyncPassword();
+});
+
 When('I sign in to sync with the wrong password', async function () {
   const { name } = await this.ensureSyncUser();
   await this.signInToSync({ name, password: 'not-the-password' });
@@ -78,6 +82,10 @@ When('I sign in to sync with the wrong password', async function () {
 
 Then('I should see the error {string}', async function (title) {
   await this.waitForError(title);
+});
+
+Then('I should not see an error', async function () {
+  await this.assertNoErrorShown();
 });
 
 Then('I should see {string}', async function (text) {

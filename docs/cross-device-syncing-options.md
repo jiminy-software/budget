@@ -110,7 +110,9 @@ hidden until the last step.
   is still valid, sync starts. If not, a "Sign in to sync" banner links to
   Settings, but only on a device that has signed in before, so sync stays
   hidden until step 11. An unreachable server shows nothing and is asked
-  again when the browser comes back online.
+  again when the browser comes back online. A session that ends mid-use (a
+  changed password, or a phone that froze the app for over 10 days) shows
+  the same banner, and dropouts show nothing, since PouchDB retries.
   - After a restart, `couch_peruser` replays every user change, and it stops
     for good at a deleted user whose database is gone. The UI suite purges
     its users instead. Step 10 should check this before users are ever

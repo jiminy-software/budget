@@ -110,10 +110,12 @@ around it.
   reaches that handler, so install one with `evaluateOnNewDocument`.
 - **Sync.** `sync.js` holds the sign-in flow. The Settings screen signs in
   with its `signIn`, which gets CouchDB's HttpOnly session cookie, and
-  `configureSync` in `database.js` then syncs live with the CouchDB database
+  `startSync` in `database.js` then syncs live with the CouchDB database
   `userdb-<hex(username)>` (CouchDB's `couch_peruser` convention). At launch,
   `resumeSync` syncs again while the session lasts, and otherwise sets
-  `signInNeeded`, which shows the "Sign in to sync" banner. The cookie is
+  `signInNeeded`, which shows the "Sign in to sync" banner. A 401 mid-use
+  sets it too. `sync.js` decides what each sync event shows the user, and
+  dropouts show nothing. The cookie is
   `SameSite=Strict`, so the app and CouchDB have to be on one site. It's
   unfinished and deliberately unreachable from the UI: only typing
   `#/settings` gets there. The planned design and its
@@ -184,7 +186,10 @@ tests; the suite is the safety net.
   device in through the Settings screen instead, as a CouchDB user made for
   the scenario. In the container, Chrome maps `localhost:5984` to the `db`
   service, so the session cookie stays same-site. A device that syncs live
-  never goes network-idle, so `openApp` waits only for its page load.
+  never goes network-idle, so `openApp` waits only for its page load, and
+  the expense flow starts in place rather than restarting its sync with a
+  reload. `I should not see an error` fails on any error shown since the
+  page loaded, even one that has gone.
   Scenario users are purged, not deleted, because `couch_peruser` stops at
   a deleted user whose database is gone. Only scenarios that sync need
   CouchDB.

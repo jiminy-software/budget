@@ -224,6 +224,10 @@ When('I lose my network connection', async function () {
   await this.page.setOfflineMode(true);
 });
 
+When('my network connection comes back', async function () {
+  await this.page.setOfflineMode(false);
+});
+
 Then('the browser should consider the app installable', async function () {
   try {
     await this.page.waitForFunction(() => window.__installPromptFired, {

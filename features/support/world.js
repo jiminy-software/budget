@@ -11,6 +11,7 @@ const {
   BROWSER_COUCHDB_URL,
   CHROME_ARGS,
   COUCHDB_AUTH,
+  changeScenarioUserPassword,
   createScenarioDb,
   createScenarioUser,
   deleteScenarioDb,
@@ -51,6 +52,20 @@ const hasElementWithText = (text) =>
     (el) => el.childElementCount === 0 && el.textContent.trim() === text
   );
 
+// Run in the page before the app: keeps the title of every error the banner
+// shows, so a step can tell whether one came and went.
+const recordErrorsShown = () => {
+  window.__errorsShown = [];
+  new MutationObserver(() => {
+    for (const el of document.querySelectorAll('[role="alert"] .error-title')) {
+      const title = el.textContent.trim();
+      if (!window.__errorsShown.includes(title)) {
+        window.__errorsShown.push(title);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+};
+
 class CustomWorld {
   constructor() {
     // The accounts and categories seeded so far, by the name the scenario
@@ -81,6 +96,7 @@ class CustomWorld {
           window.__installPromptFired = true;
         });
       });
+      await this.page.evaluateOnNewDocument(recordErrorsShown);
     }
   }
 
@@ -231,6 +247,22 @@ class CustomWorld {
         `Expected the error "${title}", but the screen shows ${shown}`
       );
     }
+  }
+
+  // Checks that no error has shown since the page loaded, even one that has
+  // since gone.
+  async assertNoErrorShown() {
+    const shown = await this.page.evaluate(() => window.__errorsShown);
+    assert.deepStrictEqual(
+      shown,
+      [],
+      `Expected no error, but the app showed ${shown.map((t) => `"${t}"`).join(', ')}`
+    );
+  }
+
+  // Changes the family's password, as another device would.
+  async changeSyncPassword() {
+    this.syncUser = await changeScenarioUserPassword(this.syncUser);
   }
 
   // Signs this device out at the server, as if its session had expired.
