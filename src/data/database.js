@@ -1,4 +1,4 @@
-import { clearError, setError } from './errors'
+import { setError } from './errors'
 import PouchDB from 'pouchdb-browser'
 import IndexedDbAdapter from 'pouchdb-adapter-indexeddb'
 
@@ -89,17 +89,6 @@ const configureSync = async (server) => {
     // Optional: attach basic logging for visibility
     currentSync
       .on('change', info => console.debug('Sync change', info))
-      .on('paused', err => {
-        if (err) {
-          console.warn('Sync paused (error)', err)
-          if (err.message) {
-            setError('Sync stopped', err.message)
-          }
-        } else {
-          console.debug('Sync paused')
-          clearError()
-        }
-      })
       .on('active', () => console.debug('Sync active'))
       .on('denied', err => {
         console.error('Sync denied', err)
