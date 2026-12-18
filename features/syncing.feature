@@ -30,3 +30,37 @@ Feature: Syncing
   Scenario: Signing in with the wrong password
     When I sign in to sync with the wrong password
     Then I should see the error "Could not sign in"
+
+  Scenario: Resuming sync when the app opens
+    Given a second device
+      And both devices have signed in to sync
+    When I reopen the app
+      And I record a $12.34 "Groceries" expense from "Checking"
+    Then the second device should show a $12.34 transaction
+
+  Scenario: Asking to sign in again once the session has ended
+    Given I have signed in to sync
+      And my sync session has ended
+    When I reopen the app
+    Then I should see "Sign in to sync"
+
+  Scenario: Asking to sign in again after the password changes
+    Given I have signed in to sync
+      And my sync password is changed on another device
+    When I record a $12.34 "Groceries" expense from "Checking"
+    Then I should see "Sign in to sync"
+      And I should not see an error
+
+  Scenario: Syncing quietly through a dropped connection
+    Given a second device
+      And both devices have signed in to sync
+      And I lose my network connection
+      And I record a $12.34 "Groceries" expense from "Checking"
+    When my network connection comes back
+    Then I should not see an error
+      And the second device should show a $12.34 transaction
+
+  Scenario: Not asking a device that has never signed in
+    Given I have never signed in to sync
+    When I open the app
+    Then I should not see "Sign in to sync"

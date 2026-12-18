@@ -1,4 +1,3 @@
-import { clearError, setError } from './errors'
 import PouchDB from 'pouchdb-browser'
 import IndexedDbAdapter from 'pouchdb-adapter-indexeddb'
 
@@ -20,7 +19,6 @@ if (typeof window !== 'undefined' &&
 
 // Keep track of current sync so we can cancel/restart
 let currentSync = null
-let remoteDb = null
 
 // Helper: username -> hex (per CouchDB per-user db naming: userdb-<hex(username)>)
 const usernameToHex = (str) => {
@@ -63,63 +61,22 @@ const getSessionUsername = async (server) => {
   return (await response.json()).userCtx.name
 }
 
-// Starts live sync with the signed-in user's database. Resolves to false if
-// nobody is signed in, and rejects if the server can't be asked.
-const configureSync = async (server) => {
-  const username = await getSessionUsername(server)
-  if (!username) {
-    return false
+// Starts live sync with the user's database, in place of any sync already
+// running, and returns PouchDB's sync object for the caller to listen to.
+// Not async: the sync object has a then(), so an async function would wait
+// for a live sync, which never finishes.
+const startSync = (server, username) => {
+  if (currentSync) {
+    currentSync.cancel()
   }
 
-  try {
-    if (currentSync && typeof currentSync.cancel === 'function') {
-      currentSync.cancel()
-      currentSync = null
-    }
-
-    // PouchDB sends the session cookie itself. couch_peruser has already made
-    // the database, so skip_setup keeps a mistyped server from sending PouchDB
-    // off to create one.
-    const remoteUrl = `${serverUrl(server)}/${perUserDbName(username)}`
-    remoteDb = new PouchDB(remoteUrl, { skip_setup: true })
-
-    // Start bidirectional live sync with retry
-    currentSync = pouchDb.sync(remoteDb, { live: true, retry: true })
-
-    // Optional: attach basic logging for visibility
-    currentSync
-      .on('change', info => console.debug('Sync change', info))
-      .on('paused', err => {
-        if (err) {
-          console.warn('Sync paused (error)', err)
-          if (err.message) {
-            setError('Sync stopped', err.message)
-          }
-        } else {
-          console.debug('Sync paused')
-          clearError()
-        }
-      })
-      .on('active', () => console.debug('Sync active'))
-      .on('denied', err => {
-        console.error('Sync denied', err)
-        if (err.message) {
-          setError('Sync was refused', err.message)
-        }
-      })
-      .on('complete', info => console.debug('Sync complete', info))
-      .on('error', err => {
-        console.error('Sync error', err)
-        if (err.message) {
-          setError('Sync failed', err.message)
-        }
-      })
-
-    return true
-  } catch (e) {
-    console.error('Failed to configure sync', e)
-    return false
-  }
+  // PouchDB sends the session cookie itself. couch_peruser has already made
+  // the database, so skip_setup keeps a mistyped server from sending PouchDB
+  // off to create one.
+  const remoteUrl = `${serverUrl(server)}/${perUserDbName(username)}`
+  const remoteDb = new PouchDB(remoteUrl, { skip_setup: true })
+  currentSync = pouchDb.sync(remoteDb, { live: true, retry: true })
+  return currentSync
 }
 
 const deleteItem = async (id) => {
@@ -170,11 +127,12 @@ const update = async (revisedItem) => {
 }
 
 export default {
-  configureSync,
   deleteItem,
   get,
+  getSessionUsername,
   insert,
   list,
   signIn,
+  startSync,
   update,
 }

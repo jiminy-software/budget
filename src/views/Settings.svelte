@@ -4,24 +4,16 @@ import ButtonRow from '../components/ButtonRow.svelte'
 import DetailHeader from '../components/DetailHeader.svelte'
 import Form from '../components/Form.svelte'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
-import database from '../data/database'
 import { clearError, setError } from '../data/errors'
+import { getSavedSignIn, signIn } from '../data/sync'
 import { push } from 'svelte-spa-router'
 
-let server = localStorage.getItem('sync.server') || 'http://localhost:5984'
-let username = localStorage.getItem('sync.username') || ''
+let { server, username } = getSavedSignIn()
 let password = ''
 
 const onSyncFormSubmit = async () => {
-  // The password is never stored: CouchDB's session cookie stands in for it.
-  localStorage.setItem('sync.server', server)
-  localStorage.setItem('sync.username', username)
-
   try {
-    await database.signIn(server, username, password)
-    if (!(await database.configureSync(server))) {
-      throw new Error('The browser did not keep the session from this server.')
-    }
+    await signIn(server, username, password)
   } catch (error) {
     setError('Could not sign in', error.message)
     return

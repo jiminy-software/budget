@@ -3,9 +3,9 @@ import { refillBudgetCategories } from './data/budget'
 import { recordDueRecurringTransactions } from './data/recurringTransactions'
 import { checkLocalStorageForData } from './data/migration'
 import { setError } from './data/errors'
+import { resumeSync } from './data/sync'
 import Router from 'svelte-spa-router'
 import routes from './views/routes'
-import database from './data/database'
 
 const startUp = async () => {
   try {
@@ -15,14 +15,6 @@ const startUp = async () => {
   } catch (error) {
     setError('The app could not start cleanly', error.message)
   }
-
-  // // Attempt to start sync from saved settings (if present)
-  // const server = localStorage.getItem('sync.server')
-  // const username = localStorage.getItem('sync.username')
-  // const password = localStorage.getItem('sync.password')
-  // if (server && username && password) {
-  //   await database.configureSync(server, username, password)
-  // }
 }
 
 // The refill, and the recurring expenses it makes room for, have to finish
@@ -30,6 +22,9 @@ const startUp = async () => {
 // child mounts before its parent, so a view rendered alongside this would
 // show pre-refill amounts.
 const startedUp = startUp()
+
+// Not awaited, so a slow sync server never holds back the first screen.
+startedUp.then(resumeSync)
 </script>
 
 <div class="container-xl my-3">

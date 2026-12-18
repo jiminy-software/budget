@@ -13,9 +13,9 @@ Given('a second device synced with this one', async function () {
   await this.syncDevices();
 });
 
-// The app does not sync on its own yet, so until it does, reopening before
-// "both devices sync" is as good as reopening offline. Once it syncs at
-// launch, this has to take both devices offline first.
+// Devices synced by "both devices sync" never sign in, so the app doesn't
+// sync them on its own, and reopening before that step is as good as
+// reopening offline.
 When('I reopen the app on both devices', async function () {
   await this.onEachDevice(async () => {
     await this.openApp('/');
@@ -28,6 +28,8 @@ When('I reopen the app on both devices', async function () {
 When(
   /^(I record|the second device records) an? \$([0-9.]+) "([^"]*)" expense from "([^"]*)"$/,
   async function (device, dollars, category, account) {
+    await this.ensureAccount(account);
+    await this.ensureCategory(category);
     const record = () =>
       recordExpense(this, {
         who: 'Somewhere',
@@ -44,13 +46,33 @@ When('both devices sync', async function () {
 });
 
 // Both sign in as the same family, and the app syncs from then on.
-When('both devices sign in to sync', async function () {
+async function signInBothDevices() {
   const user = await this.ensureSyncUser();
-  await this.onEachDevice(async () => {
-    await this.signInToSync(user);
-    await this.waitForBudgetOverview();
-  });
+  await this.onEachDevice(() => this.signInAndSync(user));
   await this.waitForDevicesToMatch();
+}
+When('both devices sign in to sync', signInBothDevices);
+Given('both devices have signed in to sync', signInBothDevices);
+
+Given('I have signed in to sync', async function () {
+  await this.signInAndSync(await this.ensureSyncUser());
+});
+
+// Every scenario starts on a fresh device; this checks it.
+Given('I have never signed in to sync', async function () {
+  assert.strictEqual(
+    await this.readSavedSyncServer(),
+    null,
+    'This device has a sync server saved, as if it had signed in before'
+  );
+});
+
+Given('my sync session has ended', async function () {
+  await this.endSyncSession();
+});
+
+Given('my sync password is changed on another device', async function () {
+  await this.changeSyncPassword();
 });
 
 When('I sign in to sync with the wrong password', async function () {
@@ -62,9 +84,23 @@ Then('I should see the error {string}', async function (title) {
   await this.waitForError(title);
 });
 
+Then('I should not see an error', async function () {
+  await this.assertNoErrorWasShown();
+});
+
+Then('I should see {string}', async function (text) {
+  await this.waitForText(text);
+});
+
+Then('I should not see {string}', async function (text) {
+  await this.assertNoText(text);
+});
+
 Then(
   /^the second device should show an? \$([0-9,.]+) transaction$/,
   async function (dollars) {
+    // Live sync may still be delivering it.
+    await this.waitForDevicesToMatch();
     await this.onSecondDevice(async () => {
       await this.openTab('Transactions');
       await this.waitForHeadingStartingWith('Transactions');

@@ -1,4 +1,5 @@
 const { setWorldConstructor } = require('@cucumber/cucumber');
+const assert = require('assert');
 const puppeteer = require('puppeteer');
 const { randomUUID } = require('crypto');
 const {
@@ -10,6 +11,7 @@ const {
   BROWSER_COUCHDB_URL,
   CHROME_ARGS,
   COUCHDB_AUTH,
+  changeScenarioUserPassword,
   createScenarioDb,
   createScenarioUser,
   deleteScenarioDb,
@@ -43,6 +45,27 @@ const setTimeoutsOn = (page) => {
   page.setDefaultNavigationTimeout(15000);
 };
 
+// Run in the page: whether any element without child elements reads exactly
+// the given text.
+const hasElementWithText = (text) =>
+  [...document.querySelectorAll('body *')].some(
+    (el) => el.childElementCount === 0 && el.textContent.trim() === text
+  );
+
+// Run in the page before the app: keeps the title of every error the banner
+// shows, so a step can tell whether one came and went.
+const recordErrorsShown = () => {
+  window.__errorsShown = [];
+  new MutationObserver(() => {
+    for (const el of document.querySelectorAll('[role="alert"] .error-title')) {
+      const title = el.textContent.trim();
+      if (!window.__errorsShown.includes(title)) {
+        window.__errorsShown.push(title);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+};
+
 class CustomWorld {
   constructor() {
     // The accounts and categories seeded so far, by the name the scenario
@@ -52,6 +75,7 @@ class CustomWorld {
     this.categoryIds = {};
     this.lastCategoryId = null;
     this.lastRecurringId = null;
+    this.pagesSyncingLive = new WeakSet();
   }
 
   async launch() {
@@ -72,6 +96,7 @@ class CustomWorld {
           window.__installPromptFired = true;
         });
       });
+      await this.page.evaluateOnNewDocument(recordErrorsShown);
     }
   }
 
@@ -178,6 +203,14 @@ class CustomWorld {
     await this.clickNamedButton('save');
   }
 
+  // As signInToSync, for a sign-in that succeeds: the app goes back to the
+  // budget and syncs live from then on.
+  async signInAndSync(user) {
+    await this.signInToSync(user);
+    await this.waitForBudgetOverview();
+    this.pagesSyncingLive.add(this.page);
+  }
+
   // Live sync has no "done", so this waits until both devices hold the same
   // documents.
   async waitForDevicesToMatch() {
@@ -213,6 +246,56 @@ class CustomWorld {
       throw new Error(
         `Expected the error "${title}", but the screen shows ${shown}`
       );
+    }
+  }
+
+  // Checks that no error has shown since the page loaded, even one that has
+  // since gone.
+  async assertNoErrorWasShown() {
+    const shown = await this.page.evaluate(() => window.__errorsShown);
+    assert.deepStrictEqual(
+      shown,
+      [],
+      `Expected no error, but the app showed ${shown.map((t) => `"${t}"`).join(', ')}`
+    );
+  }
+
+  // Changes the family's password, as another device would.
+  async changeSyncPassword() {
+    this.syncUser = await changeScenarioUserPassword(this.syncUser);
+  }
+
+  // Signs this device out at the server, as if its session had expired.
+  async endSyncSession() {
+    const status = await this.page.evaluate(
+      async (url) =>
+        (await fetch(`${url}/_session`, { method: 'DELETE', credentials: 'include' }))
+          .status,
+      BROWSER_COUCHDB_URL
+    );
+    assert.strictEqual(status, 200, `Ending the sync session answered ${status}`);
+  }
+
+  // The server this device last signed in to, as the app saved it.
+  async readSavedSyncServer() {
+    await this.ensureAppLoaded();
+    return this.page.evaluate(() => localStorage.getItem('sync.server'));
+  }
+
+  // Waits for an element whose whole text is the given text.
+  async waitForText(text) {
+    try {
+      await this.page.waitForFunction(hasElementWithText, { polling: 100 }, text);
+    } catch (e) {
+      throw new Error(`Expected to see "${text}", but it is not on screen.`);
+    }
+  }
+
+  // The app has loaded and its network has gone quiet, so anything it was
+  // going to show has been shown.
+  async assertNoText(text) {
+    if (await this.page.evaluate(hasElementWithText, text)) {
+      throw new Error(`Expected not to see "${text}", but it is on screen.`);
     }
   }
 
@@ -253,12 +336,15 @@ class CustomWorld {
     // Changing only the hash is a same-document navigation, so page.goto on
     // its own would leave the already-running app mounted. Every step that
     // opens a path starts a flow there, so always load the app afresh.
+    // A device that syncs live always has its changes feed open, so its
+    // network never goes quiet, and the page's load has to do.
+    const waitUntil = this.pagesSyncingLive.has(this.page)
+      ? 'load'
+      : 'networkidle0';
     const wasOnApp = this.page.url().startsWith(BASE_URL);
-    await this.page.goto(`${BASE_URL}/#${hashPath}`, {
-      waitUntil: 'networkidle0',
-    });
+    await this.page.goto(`${BASE_URL}/#${hashPath}`, { waitUntil });
     if (wasOnApp) {
-      await this.page.reload({ waitUntil: 'networkidle0' });
+      await this.page.reload({ waitUntil });
     }
   }
 

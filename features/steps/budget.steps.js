@@ -23,6 +23,14 @@ When('I go to the home page', async function () {
   await this.openApp('/');
 });
 
+// A fresh load, which is when the app refills, records whatever has fallen
+// due, and resumes sync. The heading is the router's, so waiting for it waits
+// out the start-up the router is held behind.
+When(/^I (?:re)?open the app$/, async function () {
+  await this.openApp('/');
+  await this.page.waitForSelector('h2');
+});
+
 Then('I should see the current month as the heading', async function () {
   await this.page.waitForSelector('h2');
   const heading = await this.page.$eval('h2', (el) => el.textContent.trim());
@@ -214,6 +222,10 @@ Given('I have already visited the app once', async function () {
 
 When('I lose my network connection', async function () {
   await this.page.setOfflineMode(true);
+});
+
+When('my network connection comes back', async function () {
+  await this.page.setOfflineMode(false);
 });
 
 Then('the browser should consider the app installable', async function () {
