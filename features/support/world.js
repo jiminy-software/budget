@@ -251,7 +251,7 @@ class CustomWorld {
 
   // Checks that no error has shown since the page loaded, even one that has
   // since gone.
-  async assertNoErrorShown() {
+  async assertNoErrorWasShown() {
     const shown = await this.page.evaluate(() => window.__errorsShown);
     assert.deepStrictEqual(
       shown,

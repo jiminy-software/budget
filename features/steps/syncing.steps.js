@@ -85,7 +85,7 @@ Then('I should see the error {string}', async function (title) {
 });
 
 Then('I should not see an error', async function () {
-  await this.assertNoErrorShown();
+  await this.assertNoErrorWasShown();
 });
 
 Then('I should see {string}', async function (text) {
